@@ -124,6 +124,54 @@ router.get('/bots', requireAuth, requireRole('owner', 'worker'), async (req, res
   }
 });
 
+// Leads captured by the chat widget (name + phone). Owner sees every client's
+// leads, a worker only sees leads of the clients assigned to them.
+router.get('/leads', requireAuth, requireRole('owner', 'worker'), async (req, res) => {
+  try {
+    let bots;
+    if (req.user.role === 'owner') {
+      const snap = await db.collection('bots').get();
+      bots = snap.docs.map(d => ({ token: d.id, ...d.data() }));
+    } else {
+      const cSnap = await db.collection('clients').where('assigned_worker_id', '==', req.user.id).get();
+      const clientIds = cSnap.docs.map(d => d.id);
+      const found = clientIds.length ? await queryInChunks(db.collection('bots'), 'client_id', clientIds) : [];
+      bots = found.map(b => ({ token: b.id, ...b }));
+    }
+    if (!bots.length) return res.json({ leads: [] });
+    const info = {};
+    for (const b of await attachClientNames(bots)) info[b.token] = b;
+    const rows = await queryInChunks(db.collection('leads'), 'bot_token', bots.map(b => b.token));
+    const leads = rows
+      .map(l => ({
+        ...l,
+        bot_name: (info[l.bot_token] && (info[l.bot_token].site_name || info[l.bot_token].name)) || null,
+        client_name: (info[l.bot_token] && info[l.bot_token].client_name) || null,
+      }))
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+      .slice(0, 1000);
+    res.json({ leads });
+  } catch (err) {
+    console.error('Admin leads fetch error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Tick a lead as contacted / not contacted.
+router.patch('/leads/:id', requireAuth, requireRole('owner', 'worker'), async (req, res) => {
+  try {
+    const ref = db.collection('leads').doc(req.params.id);
+    const doc = await ref.get();
+    if (!doc.exists) return res.status(404).json({ error: 'Not found' });
+    if (req.user.role !== 'owner' && !(await canAccessClient(req.user, doc.data().client_id))) return res.status(403).json({ error: 'Forbidden' });
+    await ref.update({ contacted: !!req.body.contacted });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Admin lead update error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Delete an agent and everything tied to its token
 router.delete('/bots/:token', requireAuth, requireRole('owner', 'worker'), requireBotAccess('token'), async (req, res) => {
   try {

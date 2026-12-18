@@ -120,8 +120,22 @@ style.textContent=\`
 .sp-sug-btn{padding:4px 9px;font-size:11px;color:#7c7c9e;background:transparent;border:1px solid rgba(255,255,255,.09);border-radius:20px;cursor:pointer;font-family:inherit;transition:all .15s}
 .sp-sug-btn:hover{border-color:#5b63f5;color:#818af9;background:rgba(91,99,245,.12)}
 .sp-lead{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.sp-lead-in{width:100%;padding:8px 10px;font-size:12.5px;color:#f0f0fa;background:#0c0d18;border:1px solid rgba(255,255,255,.12);border-radius:9px;font-family:inherit;outline:none}
+.sp-lead-in{width:100%;box-sizing:border-box;height:34px;padding:0 10px;font-size:12.5px;color:#f0f0fa;background:#0c0d18;border:1px solid rgba(255,255,255,.12);border-radius:9px;font-family:inherit;outline:none}
 .sp-lead-in:focus{border-color:#5b63f5}
+.sp-lead-row{display:flex;gap:6px}
+.sp-lead-row .sp-lead-in{flex:1;min-width:0}
+.sp-cc-btn{display:flex;align-items:center;gap:5px;flex:none;height:34px;padding:0 9px;background:#0c0d18;border:1px solid rgba(255,255,255,.12);border-radius:9px;color:#f0f0fa;font-size:12.5px;cursor:pointer;font-family:inherit}
+.sp-cc-btn:hover,.sp-cc-btn.open{border-color:#5b63f5}
+.sp-cc-arrow{font-size:9px;opacity:.6}
+.sp-cc-panel{border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#0c0d18;overflow:hidden}
+.sp-cc-search{width:100%;box-sizing:border-box;padding:9px 11px;font-size:12px;color:#f0f0fa;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.08);outline:none;font-family:inherit}
+.sp-cc-list{position:relative;max-height:150px;overflow-y:auto}
+.sp-cc-item{display:flex;align-items:center;gap:8px;padding:7px 11px;font-size:12px;color:#d6d6ea;cursor:pointer}
+.sp-cc-item:hover{background:rgba(91,99,245,.16)}
+.sp-cc-item.sel{background:rgba(91,99,245,.26)}
+.sp-cc-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-cc-code{opacity:.6;font-size:11.5px}
+.sp-cc-empty{padding:10px 11px;font-size:12px;color:#7c7c9e}
 .sp-lead-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .sp-lead-err{font-size:11px;color:#f0856e}
 .sp-lead-acts{display:flex;gap:8px;align-items:center}
@@ -748,19 +762,65 @@ pollHumanMessages(true).then(function(){
 var leadMode=c.leadMode||'soft';
 var leadDone=false,leadShown=false,botReplies=0;
 try{leadDone=localStorage.getItem('sp_lead_'+c.token)==='1';}catch(e){}
+var SP_PINNED=['GB','US','CA','AU'];
+var SP_COUNTRIES=(function(){
+  var raw='AF|93|Afghanistan;AL|355|Albania;DZ|213|Algeria;AD|376|Andorra;AO|244|Angola;AG|1268|Antigua and Barbuda;AR|54|Argentina;AM|374|Armenia;AU|61|Australia;AT|43|Austria;AZ|994|Azerbaijan;BS|1242|Bahamas;BH|973|Bahrain;BD|880|Bangladesh;BB|1246|Barbados;BY|375|Belarus;BE|32|Belgium;BZ|501|Belize;BJ|229|Benin;BT|975|Bhutan;BO|591|Bolivia;BA|387|Bosnia and Herzegovina;BW|267|Botswana;BR|55|Brazil;BN|673|Brunei;BG|359|Bulgaria;BF|226|Burkina Faso;BI|257|Burundi;KH|855|Cambodia;CM|237|Cameroon;CA|1|Canada;CV|238|Cape Verde;CF|236|Central African Republic;TD|235|Chad;CL|56|Chile;CN|86|China;CO|57|Colombia;KM|269|Comoros;CG|242|Congo;CD|243|DR Congo;CR|506|Costa Rica;CI|225|Ivory Coast;HR|385|Croatia;CU|53|Cuba;CY|357|Cyprus;CZ|420|Czechia;DK|45|Denmark;DJ|253|Djibouti;DM|1767|Dominica;DO|1809|Dominican Republic;EC|593|Ecuador;EG|20|Egypt;SV|503|El Salvador;GQ|240|Equatorial Guinea;ER|291|Eritrea;EE|372|Estonia;SZ|268|Eswatini;ET|251|Ethiopia;FJ|679|Fiji;FI|358|Finland;FR|33|France;GA|241|Gabon;GM|220|Gambia;GE|995|Georgia;DE|49|Germany;GH|233|Ghana;GR|30|Greece;GD|1473|Grenada;GT|502|Guatemala;GN|224|Guinea;GW|245|Guinea-Bissau;GY|592|Guyana;HT|509|Haiti;HN|504|Honduras;HK|852|Hong Kong;HU|36|Hungary;IS|354|Iceland;IN|91|India;ID|62|Indonesia;IR|98|Iran;IQ|964|Iraq;IE|353|Ireland;IL|972|Israel;IT|39|Italy;JM|1876|Jamaica;JP|81|Japan;JO|962|Jordan;KZ|7|Kazakhstan;KE|254|Kenya;KI|686|Kiribati;KW|965|Kuwait;KG|996|Kyrgyzstan;LA|856|Laos;LV|371|Latvia;LB|961|Lebanon;LS|266|Lesotho;LR|231|Liberia;LY|218|Libya;LI|423|Liechtenstein;LT|370|Lithuania;LU|352|Luxembourg;MO|853|Macau;MG|261|Madagascar;MW|265|Malawi;MY|60|Malaysia;MV|960|Maldives;ML|223|Mali;MT|356|Malta;MH|692|Marshall Islands;MR|222|Mauritania;MU|230|Mauritius;MX|52|Mexico;FM|691|Micronesia;MD|373|Moldova;MC|377|Monaco;MN|976|Mongolia;ME|382|Montenegro;MA|212|Morocco;MZ|258|Mozambique;MM|95|Myanmar;NA|264|Namibia;NR|674|Nauru;NP|977|Nepal;NL|31|Netherlands;NZ|64|New Zealand;NI|505|Nicaragua;NE|227|Niger;NG|234|Nigeria;KP|850|North Korea;MK|389|North Macedonia;NO|47|Norway;OM|968|Oman;PK|92|Pakistan;PW|680|Palau;PS|970|Palestine;PA|507|Panama;PG|675|Papua New Guinea;PY|595|Paraguay;PE|51|Peru;PH|63|Philippines;PL|48|Poland;PT|351|Portugal;PR|1787|Puerto Rico;QA|974|Qatar;RO|40|Romania;RU|7|Russia;RW|250|Rwanda;KN|1869|Saint Kitts and Nevis;LC|1758|Saint Lucia;VC|1784|Saint Vincent;WS|685|Samoa;SM|378|San Marino;ST|239|Sao Tome and Principe;SA|966|Saudi Arabia;SN|221|Senegal;RS|381|Serbia;SC|248|Seychelles;SL|232|Sierra Leone;SG|65|Singapore;SK|421|Slovakia;SI|386|Slovenia;SB|677|Solomon Islands;SO|252|Somalia;ZA|27|South Africa;KR|82|South Korea;SS|211|South Sudan;ES|34|Spain;LK|94|Sri Lanka;SD|249|Sudan;SR|597|Suriname;SE|46|Sweden;CH|41|Switzerland;SY|963|Syria;TW|886|Taiwan;TJ|992|Tajikistan;TZ|255|Tanzania;TH|66|Thailand;TL|670|Timor-Leste;TG|228|Togo;TO|676|Tonga;TT|1868|Trinidad and Tobago;TN|216|Tunisia;TR|90|Turkey;TM|993|Turkmenistan;TV|688|Tuvalu;UG|256|Uganda;UA|380|Ukraine;AE|971|United Arab Emirates;GB|44|United Kingdom;US|1|United States;UY|598|Uruguay;UZ|998|Uzbekistan;VU|678|Vanuatu;VA|379|Vatican City;VE|58|Venezuela;VN|84|Vietnam;YE|967|Yemen;ZM|260|Zambia;ZW|263|Zimbabwe';
+  var all=raw.split(';').map(function(s){var p=s.split('|');return {iso:p[0],dial:p[1],name:p[2]};});
+  var top=[],rest=[];
+  SP_PINNED.forEach(function(i){all.forEach(function(x){if(x.iso===i)top.push(x);});});
+  all.forEach(function(x){if(SP_PINNED.indexOf(x.iso)<0)rest.push(x);});
+  rest.sort(function(a,b){return a.name<b.name?-1:(a.name>b.name?1:0);});
+  return top.concat(rest);
+})();
+function spFlag(iso){return String.fromCodePoint(127397+iso.charCodeAt(0),127397+iso.charCodeAt(1));}
+function spDefaultIso(){var r=((navigator.language||'en-US').split('-')[1]||'').toUpperCase();for(var i=0;i<SP_COUNTRIES.length;i++){if(SP_COUNTRIES[i].iso===r)return r;}return 'US';}
 function lockInput(lock){inputEl.disabled=lock;sendBtn.disabled=lock;inputEl.placeholder=lock?'Add your details above to start…':'Ask anything…';}
 function showLeadCard(source){
   if(leadDone||leadShown||leadMode==='off')return;
   leadShown=true;
-  var intro=source==='gate'?'Before we start, who am I chatting with?':source==='handoff'?'So the team can reach you, leave your details:':'Want a team member to follow up? Leave your details (optional).';
+  var intro=source==='gate'?'Before we start, who am I chatting with?':source==='handoff'?'So the team can reach you, leave your details:':'Want a team member to follow up? Leave your details.';
   var bubble=addMsg('bot',intro);
   var f=document.createElement('div');f.className='sp-lead';
-  f.innerHTML='<input class="sp-lead-in" type="text" maxlength="80" placeholder="Your name" autocomplete="name"><input class="sp-lead-in" type="tel" maxlength="25" placeholder="Phone number (with country code)" autocomplete="tel"><input class="sp-lead-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="sp-lead-err"></div><div class="sp-lead-acts"><button class="sp-lead-go" type="button">Send</button>'+(source==='gate'?'':'<button class="sp-lead-skip" type="button">No thanks</button>')+'</div>';
-  var ins=f.querySelectorAll('.sp-lead-in'),nameEl=ins[0],phoneEl=ins[1],hp=f.querySelector('.sp-lead-hp'),errEl=f.querySelector('.sp-lead-err'),goBtn=f.querySelector('.sp-lead-go'),skipBtn=f.querySelector('.sp-lead-skip');
+  f.innerHTML='<input class="sp-lead-in sp-lead-name" type="text" maxlength="80" placeholder="Your name" autocomplete="name">'
+    +'<div class="sp-lead-row"><button class="sp-cc-btn" type="button"><span class="sp-cc-flag"></span><span class="sp-cc-dial"></span><span class="sp-cc-arrow">&#9662;</span></button><input class="sp-lead-in sp-lead-phone" type="tel" inputmode="tel" maxlength="16" placeholder="Phone number" autocomplete="tel-national"></div>'
+    +'<div class="sp-cc-panel" style="display:none"><input class="sp-cc-search" type="text" placeholder="Search country or code"><div class="sp-cc-list"></div></div>'
+    +'<input class="sp-lead-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="sp-lead-err"></div>'
+    +'<div class="sp-lead-acts"><button class="sp-lead-go" type="button">Send</button>'+(source==='gate'?'':'<button class="sp-lead-skip" type="button">No thanks</button>')+'</div>';
+  var nameEl=f.querySelector('.sp-lead-name'),phoneEl=f.querySelector('.sp-lead-phone'),hp=f.querySelector('.sp-lead-hp'),errEl=f.querySelector('.sp-lead-err'),goBtn=f.querySelector('.sp-lead-go'),skipBtn=f.querySelector('.sp-lead-skip');
+  var ccBtn=f.querySelector('.sp-cc-btn'),panel=f.querySelector('.sp-cc-panel'),search=f.querySelector('.sp-cc-search'),list=f.querySelector('.sp-cc-list');
+  var sel=SP_COUNTRIES[0],iso=spDefaultIso();
+  SP_COUNTRIES.forEach(function(x){if(x.iso===iso)sel=x;});
+  function paintBtn(){ccBtn.querySelector('.sp-cc-flag').textContent=spFlag(sel.iso);ccBtn.querySelector('.sp-cc-dial').textContent='+'+sel.dial;}
+  function paintList(q){
+    q=(q||'').toLowerCase();if(q.charAt(0)==='+')q=q.slice(1);
+    list.innerHTML='';var n=0;
+    SP_COUNTRIES.forEach(function(x){
+      if(q&&x.name.toLowerCase().indexOf(q)<0&&x.dial.indexOf(q)!==0)return;
+      n++;
+      var row=document.createElement('div');row.className='sp-cc-item'+(x.iso===sel.iso?' sel':'');
+      var a=document.createElement('span');a.textContent=spFlag(x.iso);
+      var b=document.createElement('span');b.className='sp-cc-name';b.textContent=x.name;
+      var d=document.createElement('span');d.className='sp-cc-code';d.textContent='+'+x.dial;
+      row.appendChild(a);row.appendChild(b);row.appendChild(d);
+      row.onclick=function(){sel=x;paintBtn();panel.style.display='none';ccBtn.classList.remove('open');phoneEl.focus();};
+      list.appendChild(row);
+    });
+    if(!n){var e=document.createElement('div');e.className='sp-cc-empty';e.textContent='No match';list.appendChild(e);}
+  }
+  paintBtn();
+  ccBtn.onclick=function(){
+    var opening=panel.style.display==='none';
+    panel.style.display=opening?'block':'none';
+    ccBtn.classList.toggle('open',opening);
+    if(opening){search.value='';paintList('');var s=list.querySelector('.sel');if(s)list.scrollTop=Math.max(0,s.offsetTop-40);scrollToBottom();}
+  };
+  search.oninput=function(){paintList(search.value);};
   function submit(){
-    var nm=nameEl.value.trim(),ph=phoneEl.value.trim(),digits=ph.replace(/[^0-9]/g,'');
+    var nm=nameEl.value.trim(),local=phoneEl.value.replace(/[^0-9]/g,'');
+    if(local.charAt(0)==='0')local=local.slice(1);
     if(nm.length<2){errEl.textContent='Please enter your name.';return;}
-    if(!/^[0-9+() .-]+$/.test(ph)||digits.length<7||digits.length>15){errEl.textContent='Please enter a valid phone number.';return;}
+    if(local.length<6||(sel.dial.length+local.length)>15){errEl.textContent='Please enter a valid phone number.';return;}
+    var ph='+'+sel.dial+' '+local;
     goBtn.disabled=true;goBtn.textContent='Sending…';errEl.textContent='';
     var firstQ='';for(var i=0;i<h.length;i++){if(h[i].role==='user'){firstQ=h[i].content;break;}}
     fetch(c.apiBase+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:c.token,visitorId:visitorId,name:nm,phone:ph,pageUrl:location.href,firstQuestion:firstQ,source:source,website:hp.value})})
@@ -901,6 +961,7 @@ win.querySelector('#sp-expand-btn').onclick=function(){win.classList.toggle('exp
 win.querySelector('#sp-reset-btn').onclick=function(){
   h=[];msgsEl.innerHTML='';sugsEl.innerHTML='';
   humanMode=false;lastQuestion='';
+  leadShown=false;botReplies=0;
   stopHumanPolling();
   // Reset needs to forget this visitor's identity too, not just clear the
   // screen — visitorId is what /api/human-messages/:token/:visitorId uses
