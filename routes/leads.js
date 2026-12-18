@@ -21,7 +21,7 @@ const clip = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().sl
 
 router.post('/lead', limiter, async (req, res) => {
   try {
-    const { token, visitorId, name, phone, pageUrl, firstQuestion, source, website } = req.body || {};
+    const { token, visitorId, name, phone, country, pageUrl, firstQuestion, source, website } = req.body || {};
 
     // Honeypot: real visitors never see or fill this field.
     if (website) return res.json({ ok: true });
@@ -47,6 +47,7 @@ router.post('/lead', limiter, async (req, res) => {
       visitor_id: vid || null,
       name: cleanName,
       phone: cleanPhone,
+      country: clip(country, 60) || null,
       page_url: clip(pageUrl, 300),
       first_question: clip(firstQuestion, 300),
       source: SOURCES.includes(source) ? source : 'soft',

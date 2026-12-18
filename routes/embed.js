@@ -823,7 +823,7 @@ function showLeadCard(source){
     var ph='+'+sel.dial+' '+local;
     goBtn.disabled=true;goBtn.textContent='Sending…';errEl.textContent='';
     var firstQ='';for(var i=0;i<h.length;i++){if(h[i].role==='user'){firstQ=h[i].content;break;}}
-    fetch(c.apiBase+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:c.token,visitorId:visitorId,name:nm,phone:ph,pageUrl:location.href,firstQuestion:firstQ,source:source,website:hp.value})})
+    fetch(c.apiBase+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:c.token,visitorId:visitorId,name:nm,phone:ph,country:sel.name,pageUrl:location.href,firstQuestion:firstQ,source:source,website:hp.value})})
     .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'fail');return d;});})
     .then(function(){
       leadDone=true;try{localStorage.setItem('sp_lead_'+c.token,'1');}catch(e){}
