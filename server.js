@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 
 const db = require('./db');
 const chatRoute = require('./routes/chat');
+const leadsRoute = require('./routes/leads');
 const adminRoute = require('./routes/admin');
 const analyticsRoute = require('./routes/analytics');
 const embedRoute = require('./routes/embed');
@@ -44,6 +45,7 @@ app.use('/api/chat', rateLimit({
 }));
 
 app.use('/api', chatRoute);
+app.use('/api', leadsRoute);
 app.use('/api', analyticsRoute);
 app.use('/api/auth', authRoute);            // login / me / change-password — all 3 roles
 app.use('/api/agency', workersRoute);       // owner-only: hire/manage agency workers

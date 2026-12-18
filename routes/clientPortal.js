@@ -297,4 +297,35 @@ router.patch('/knowledge', async (req, res) => {
   }
 });
 
+// Leads: visitors who left their name + phone in the chat widget.
+router.get('/leads', async (req, res) => {
+  try {
+    const bot = await getPrimaryBot(req.user.client_id);
+    if (!bot) return res.json({ leads: [] });
+    const snap = await db.collection('leads').where('bot_token', '==', bot.token).get();
+    const leads = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+      .slice(0, 500);
+    res.json({ leads });
+  } catch (err) {
+    console.error('Client leads fetch error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.patch('/leads/:id', async (req, res) => {
+  try {
+    const bot = await getPrimaryBot(req.user.client_id);
+    if (!bot) return res.status(404).json({ error: 'Not found' });
+    const ref = db.collection('leads').doc(req.params.id);
+    const doc = await ref.get();
+    if (!doc.exists || doc.data().bot_token !== bot.token) return res.status(404).json({ error: 'Not found' });
+    await ref.update({ contacted: !!req.body.contacted });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Client lead update error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 module.exports = router;

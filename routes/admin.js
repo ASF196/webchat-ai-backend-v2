@@ -65,6 +65,8 @@ router.patch('/bots/:token', requireAuth, requireRole('owner', 'worker'), requir
       knowledgeBase: 'knowledge_base', isActive: 'is_active', orbGlow: 'orb_glow',
       humanHandoffEnabled: 'human_handoff_enabled', glowColor: 'glow_color',
       customNotes: 'custom_notes',
+      // Lead capture in the chat widget: 'off' | 'soft' (default) | 'gate'
+      leadCapture: 'lead_capture',
       // Usage cap ("this client's plan includes N tokens/day"). Agency-only
       // — never client-editable, since it's a contract/billing lever, not
       // an appearance setting. null/0 = unlimited (only sensible once

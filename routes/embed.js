@@ -29,6 +29,7 @@ router.get('/embed/:token.js', async (req, res) => {
     iconDataUrl: bot.icon_data_url || null,
     orbGlow: bot.orb_glow !== false, // default on unless explicitly disabled
     glowColor: bot.glow_color || '#5b63f5', // customizable; default is the original blue
+    leadMode: ['off', 'soft', 'gate'].includes(bot.lead_capture) ? bot.lead_capture : 'soft',
     apiBase: serverUrl
     // Note: whether AI Pilot is enabled is NOT baked in here — it's fetched
     // lazily by the widget itself (GET /api/pilot/config/:token) the first
@@ -118,6 +119,15 @@ style.textContent=\`
 .sp-sug-wrap{padding:0 9px 6px;display:flex;flex-wrap:wrap;gap:5px;flex-shrink:0}
 .sp-sug-btn{padding:4px 9px;font-size:11px;color:#7c7c9e;background:transparent;border:1px solid rgba(255,255,255,.09);border-radius:20px;cursor:pointer;font-family:inherit;transition:all .15s}
 .sp-sug-btn:hover{border-color:#5b63f5;color:#818af9;background:rgba(91,99,245,.12)}
+.sp-lead{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.sp-lead-in{width:100%;padding:8px 10px;font-size:12.5px;color:#f0f0fa;background:#0c0d18;border:1px solid rgba(255,255,255,.12);border-radius:9px;font-family:inherit;outline:none}
+.sp-lead-in:focus{border-color:#5b63f5}
+.sp-lead-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.sp-lead-err{font-size:11px;color:#f0856e}
+.sp-lead-acts{display:flex;gap:8px;align-items:center}
+.sp-lead-go{padding:7px 14px;font-size:12px;font-weight:600;color:#fff;background:linear-gradient(135deg,#3d45e0,#5b63f5);border:0;border-radius:9px;cursor:pointer;font-family:inherit}
+.sp-lead-go:disabled{opacity:.6;cursor:default}
+.sp-lead-skip{background:transparent;border:0;color:#7c7c9e;font-size:11.5px;cursor:pointer;font-family:inherit;text-decoration:underline}
 .sp-input-area{padding:9px;border-top:1px solid rgba(255,255,255,.05);display:flex;gap:6px;align-items:flex-end;background:rgba(12,13,24,.7);flex-shrink:0}
 #sp-input{flex:1;background:#171828;border:1.5px solid rgba(255,255,255,.09);border-radius:9px;padding:9px 11px;color:#f0f0fa;font-size:13px;font-family:inherit;outline:none;resize:none;max-height:90px;line-height:1.5;transition:all .2s}
 #sp-input:focus{border-color:#5b63f5;box-shadow:0 0 0 3px rgba(91,99,245,.12)}
@@ -652,6 +662,7 @@ function connectToHuman(){
   banner.innerHTML='<div class="sp-human-banner-icon">'+USER_SVG+'</div><div class="sp-human-banner-text"><strong>Connected to a human agent</strong><span>Your messages are now logged for the site owner to follow up on.</span></div>';
   msgsEl.appendChild(banner);scrollToBottom();
   startHumanPolling();
+  if(leadMode!=='off')showLeadCard('handoff');
 }
 win.querySelector('#sp-hm-switch').onclick=function(){
   closeHumanModal();
@@ -732,6 +743,42 @@ pollHumanMessages(true).then(function(){
   if(renderedHumanCount>0)connectToHuman();
 });
 
+// ── LEAD CAPTURE ──
+// leadMode: 'off' | 'soft' (asks after the 2nd answer, skippable) | 'gate' (asks before chatting).
+var leadMode=c.leadMode||'soft';
+var leadDone=false,leadShown=false,botReplies=0;
+try{leadDone=localStorage.getItem('sp_lead_'+c.token)==='1';}catch(e){}
+function lockInput(lock){inputEl.disabled=lock;sendBtn.disabled=lock;inputEl.placeholder=lock?'Add your details above to start…':'Ask anything…';}
+function showLeadCard(source){
+  if(leadDone||leadShown||leadMode==='off')return;
+  leadShown=true;
+  var intro=source==='gate'?'Before we start, who am I chatting with?':source==='handoff'?'So the team can reach you, leave your details:':'Want a team member to follow up? Leave your details (optional).';
+  var bubble=addMsg('bot',intro);
+  var f=document.createElement('div');f.className='sp-lead';
+  f.innerHTML='<input class="sp-lead-in" type="text" maxlength="80" placeholder="Your name" autocomplete="name"><input class="sp-lead-in" type="tel" maxlength="25" placeholder="Phone number (with country code)" autocomplete="tel"><input class="sp-lead-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="sp-lead-err"></div><div class="sp-lead-acts"><button class="sp-lead-go" type="button">Send</button>'+(source==='gate'?'':'<button class="sp-lead-skip" type="button">No thanks</button>')+'</div>';
+  var ins=f.querySelectorAll('.sp-lead-in'),nameEl=ins[0],phoneEl=ins[1],hp=f.querySelector('.sp-lead-hp'),errEl=f.querySelector('.sp-lead-err'),goBtn=f.querySelector('.sp-lead-go'),skipBtn=f.querySelector('.sp-lead-skip');
+  function submit(){
+    var nm=nameEl.value.trim(),ph=phoneEl.value.trim(),digits=ph.replace(/[^0-9]/g,'');
+    if(nm.length<2){errEl.textContent='Please enter your name.';return;}
+    if(!/^[0-9+() .-]+$/.test(ph)||digits.length<7||digits.length>15){errEl.textContent='Please enter a valid phone number.';return;}
+    goBtn.disabled=true;goBtn.textContent='Sending…';errEl.textContent='';
+    var firstQ='';for(var i=0;i<h.length;i++){if(h[i].role==='user'){firstQ=h[i].content;break;}}
+    fetch(c.apiBase+'/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:c.token,visitorId:visitorId,name:nm,phone:ph,pageUrl:location.href,firstQuestion:firstQ,source:source,website:hp.value})})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'fail');return d;});})
+    .then(function(){
+      leadDone=true;try{localStorage.setItem('sp_lead_'+c.token,'1');}catch(e){}
+      f.remove();bubble.textContent='Thanks, '+nm+'! The team will be in touch if needed.';
+      if(source==='gate'){lockInput(false);inputEl.focus();showSugs(['What is this?','Main features?','How to start?']);}
+    })
+    .catch(function(e){errEl.textContent=(e&&e.message&&e.message!=='fail')?e.message:'Could not send. Please try again.';goBtn.disabled=false;goBtn.textContent='Send';});
+  }
+  goBtn.onclick=submit;
+  [nameEl,phoneEl].forEach(function(el){el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();submit();}});});
+  if(skipBtn)skipBtn.onclick=function(){f.remove();bubble.textContent='No problem. Ask me anything.';};
+  bubble.appendChild(f);scrollToBottom();
+}
+if(leadMode==='gate'&&!leadDone){sugsEl.innerHTML='';lockInput(true);showLeadCard('gate');}
+
 // ── SEND ──
 
 // The plain chat call — every message goes through this now that Pilot's
@@ -751,6 +798,8 @@ async function sendPlainChat(text,pageContext){
   // confidently-answered question doesn't need this cluttering every
   // single reply.
   if(data.unsure)addHumanRowIn(replyBubble,"AI couldn't answer",'Talk to a Human');
+  botReplies++;
+  if(leadMode==='soft'&&!leadDone&&!leadShown&&botReplies>=2)setTimeout(function(){showLeadCard('soft');},700);
   if(data.suggestions&&data.suggestions.length)showSugs(data.suggestions);
   return reply;
 }
