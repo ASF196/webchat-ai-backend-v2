@@ -172,6 +172,21 @@ router.patch('/leads/:id', requireAuth, requireRole('owner', 'worker'), async (r
   }
 });
 
+// Delete a lead (owner: any; worker: only leads of their assigned clients).
+router.delete('/leads/:id', requireAuth, requireRole('owner', 'worker'), async (req, res) => {
+  try {
+    const ref = db.collection('leads').doc(req.params.id);
+    const doc = await ref.get();
+    if (!doc.exists) return res.status(404).json({ error: 'Not found' });
+    if (req.user.role !== 'owner' && !(await canAccessClient(req.user, doc.data().client_id))) return res.status(403).json({ error: 'Forbidden' });
+    await ref.delete();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Admin lead delete error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Delete an agent and everything tied to its token
 router.delete('/bots/:token', requireAuth, requireRole('owner', 'worker'), requireBotAccess('token'), async (req, res) => {
   try {

@@ -328,4 +328,19 @@ router.patch('/leads/:id', async (req, res) => {
   }
 });
 
+router.delete('/leads/:id', async (req, res) => {
+  try {
+    const bot = await getPrimaryBot(req.user.client_id);
+    if (!bot) return res.status(404).json({ error: 'Not found' });
+    const ref = db.collection('leads').doc(req.params.id);
+    const doc = await ref.get();
+    if (!doc.exists || doc.data().bot_token !== bot.token) return res.status(404).json({ error: 'Not found' });
+    await ref.delete();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Client lead delete error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 module.exports = router;
