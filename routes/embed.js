@@ -774,6 +774,49 @@ var SP_COUNTRIES=(function(){
 })();
 function spFlag(iso){return String.fromCodePoint(127397+iso.charCodeAt(0),127397+iso.charCodeAt(1));}
 function spDefaultIso(){var r=((navigator.language||'en-US').split('-')[1]||'').toUpperCase();for(var i=0;i<SP_COUNTRIES.length;i++){if(SP_COUNTRIES[i].iso===r)return r;}return 'US';}
+// Phone/name sanity checks (rules per country; same rules run again on the server).
+var SP_RULES={'44':[9,10,'123578'],'1':[10,10,'23456789'],'61':[9,9,'23478'],'880':[8,10,'123456789'],'91':[10,10,'23456789'],'971':[8,9,'2345679'],'92':[9,10,'23456789'],'65':[8,8,'3689'],'64':[8,10,'234679'],'353':[7,9,'123456789'],'49':[7,12,'123456789'],'33':[9,9,'123456789'],'34':[9,9,'6789'],'39':[6,11,'0123456789'],'31':[9,9,'123456789'],'966':[8,9,'123456789'],'86':[10,11,'123456789'],'81':[9,10,'123456789'],'82':[9,10,'123456789'],'55':[10,11,'123456789'],'52':[10,10,'123456789'],'27':[9,9,'123456789'],'234':[8,10,'123456789'],'254':[9,9,'123456789'],'60':[8,10,'123456789'],'63':[10,10,'23456789']};
+var SP_EXAMPLES={GB:'7911 123456',US:'(212) 456-7890',CA:'(416) 456-7890',AU:'412 889 764',BD:'1712 889764',IN:'98765 40321',AE:'50 889 7641',PK:'300 889 7641',SG:'8123 4097',NZ:'21 889 764',IE:'85 889 7641'};
+function spCleanLocal(raw,dial){
+  var t=String(raw||'').trim(),d=t.replace(/[^0-9]/g,'');
+  if(t.charAt(0)==='+'&&d.indexOf(dial)===0)d=d.slice(dial.length);
+  else if(d.indexOf('00'+dial)===0)d=d.slice(2+dial.length);
+  if(d.charAt(0)==='0')d=d.slice(1);
+  return d;
+}
+function spJunk(n){
+  var i,seen={},distinct=0;
+  for(i=0;i<n.length;i++){if(!seen[n.charAt(i)]){seen[n.charAt(i)]=1;distinct++;}}
+  if(distinct<(n.length>=8?4:3))return true;
+  var up=1,down=1;
+  for(i=1;i<n.length;i++){
+    var diff=n.charCodeAt(i)-n.charCodeAt(i-1);
+    up=diff===1?up+1:1;down=diff===-1?down+1:1;
+    if(up>=7||down>=7)return true;
+  }
+  for(var p=1;p<=3;p++){
+    if(n.length>=p*3){var ok=true;for(i=p;i<n.length;i++){if(n.charAt(i)!==n.charAt(i-p)){ok=false;break;}}if(ok)return true;}
+  }
+  return false;
+}
+function spCheckPhone(dial,n){
+  var r=SP_RULES[dial]||[6,12,'123456789'],bad='That does not look like a valid +'+dial+' number. Please check it.';
+  if(!n)return 'Please enter your phone number.';
+  if(n.length<r[0]||n.length>r[1])return 'Enter '+(r[0]===r[1]?r[0]:r[0]+' to '+r[1])+' digits for +'+dial+' (you entered '+n.length+').';
+  if(r[2].indexOf(n.charAt(0))<0)return bad;
+  if(dial==='1'&&'23456789'.indexOf(n.charAt(3))<0)return bad;
+  if(dial==='880'&&n.charAt(0)==='1'&&(n.length!==10||'3456789'.indexOf(n.charAt(1))<0))return bad;
+  if(spJunk(n))return 'That does not look like a real phone number.';
+  return '';
+}
+function spCheckName(nm){
+  var letters=0,digits=0,i,ch;
+  for(i=0;i<nm.length;i++){ch=nm.charAt(i);var code=ch.charCodeAt(0);if(ch.toLowerCase()!==ch.toUpperCase()||(code>=1424&&!(code>=8192&&code<=11263)))letters++;else if(ch>='0'&&ch<='9')digits++;}
+  var low=nm.toLowerCase();
+  if(letters<2||digits>2||low.indexOf('http')>=0||low.indexOf('www')>=0||nm.indexOf('@')>=0)return 'Please enter your real name.';
+  for(i=3;i<low.length;i++){if(low.charAt(i)===low.charAt(i-1)&&low.charAt(i)===low.charAt(i-2)&&low.charAt(i)===low.charAt(i-3))return 'Please enter your real name.';}
+  return '';
+}
 function lockInput(lock){inputEl.disabled=lock;sendBtn.disabled=lock;inputEl.placeholder=lock?'Add your details above to start…':'Ask anything…';}
 function showLeadCard(source){
   if(leadDone||leadShown||leadMode==='off')return;
@@ -790,7 +833,7 @@ function showLeadCard(source){
   var ccBtn=f.querySelector('.sp-cc-btn'),panel=f.querySelector('.sp-cc-panel'),search=f.querySelector('.sp-cc-search'),list=f.querySelector('.sp-cc-list');
   var sel=SP_COUNTRIES[0],iso=spDefaultIso();
   SP_COUNTRIES.forEach(function(x){if(x.iso===iso)sel=x;});
-  function paintBtn(){ccBtn.querySelector('.sp-cc-flag').textContent=spFlag(sel.iso);ccBtn.querySelector('.sp-cc-dial').textContent='+'+sel.dial;}
+  function paintBtn(){ccBtn.querySelector('.sp-cc-flag').textContent=spFlag(sel.iso);ccBtn.querySelector('.sp-cc-dial').textContent='+'+sel.dial;phoneEl.placeholder=SP_EXAMPLES[sel.iso]||'Phone number';}
   function paintList(q){
     q=(q||'').toLowerCase();if(q.charAt(0)==='+')q=q.slice(1);
     list.innerHTML='';var n=0;
@@ -815,11 +858,12 @@ function showLeadCard(source){
     if(opening){search.value='';paintList('');var s=list.querySelector('.sel');if(s)list.scrollTop=Math.max(0,s.offsetTop-40);scrollToBottom();}
   };
   search.oninput=function(){paintList(search.value);};
+  phoneEl.addEventListener('input',function(){var v=phoneEl.value,c2=v.replace(/[^0-9+ ().-]/g,'');if(c2!==v)phoneEl.value=c2;errEl.textContent='';});
+  nameEl.addEventListener('input',function(){errEl.textContent='';});
   function submit(){
-    var nm=nameEl.value.trim(),local=phoneEl.value.replace(/[^0-9]/g,'');
-    if(local.charAt(0)==='0')local=local.slice(1);
-    if(nm.length<2){errEl.textContent='Please enter your name.';return;}
-    if(local.length<6||(sel.dial.length+local.length)>15){errEl.textContent='Please enter a valid phone number.';return;}
+    var nm=nameEl.value.trim(),local=spCleanLocal(phoneEl.value,sel.dial);
+    var nameErr=spCheckName(nm);if(nameErr){errEl.textContent=nameErr;return;}
+    var phoneErr=spCheckPhone(sel.dial,local);if(phoneErr){errEl.textContent=phoneErr;return;}
     var ph='+'+sel.dial+' '+local;
     goBtn.disabled=true;goBtn.textContent='Sending…';errEl.textContent='';
     var firstQ='';for(var i=0;i<h.length;i++){if(h[i].role==='user'){firstQ=h[i].content;break;}}
